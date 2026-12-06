@@ -1,0 +1,85 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ba-main-m-rb02-r3
+  namespace: deployflow-test
+  labels: &id001
+    app.kubernetes.io/name: ba-main-m-rb02-r3
+    app.kubernetes.io/managed-by: deployflow
+    app.kubernetes.io/instance: 099bf4eb-cd25-4c28-a8d2-d7c03c867f1a
+spec:
+  replicas: 1
+  selector:
+    matchLabels: *id001
+  template:
+    metadata:
+      labels: *id001
+      annotations:
+        deployflow.io/config-sha256: 8307fa6e068d594a05caec812e5533fa68a8a546e2e23ccf22be57de038d29ba
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+        fsGroup: 10001
+      containers:
+      - name: ba-main-m-rb02-r3
+        image: ghcr.io/damibegud/m-rb02-support-tickets:2adb9ac4f637dd212b43ef496cbe7863e5681c5c
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8402
+          name: http
+        envFrom:
+        - configMapRef:
+            name: ba-main-m-rb02-r3-config
+        env:
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: ba-main-m-rb02-r3-pg
+              key: DATABASE_URL
+        - name: SECRET_KEY_BASE
+          valueFrom:
+            secretKeyRef:
+              name: ba-main-m-rb02-r3-pg
+              key: SECRET_KEY_BASE
+        - name: API_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: ba-main-m-rb02-r3-pg
+              key: API_TOKEN
+        resources:
+          limits:
+            cpu: 500m
+            memory: 512Mi
+          requests:
+            cpu: 100m
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        readinessProbe:
+          httpGet:
+            path: /health/ready
+            port: http
+        livenessProbe:
+          httpGet:
+            path: /health/live
+            port: http
+        startupProbe:
+          httpGet:
+            path: /health/live
+            port: http
+          failureThreshold: 15
+          periodSeconds: 5
+        volumeMounts:
+        - name: runtime-tmp
+          mountPath: /tmp
+      volumes:
+      - name: runtime-tmp
+        emptyDir:
+          sizeLimit: 64Mi
